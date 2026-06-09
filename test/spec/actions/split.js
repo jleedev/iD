@@ -1762,6 +1762,52 @@ describe('iD.actionSplit', function () {
                 );
             });
 
+            it('transfers multipolygon membership of an area to the split ways', function () {
+                // Given: way is a member of a multipolygon, way is an area
+                // The new ways (not the new relation) should become members of the multipolygon.
+                // Before:
+                // a ----1---- b
+                // |  e --- f  |
+                // |  |     |  |
+                // |  h -2- g  |
+                // d --------- c
+                // rel_w = 1:outer, 2:inner
+                // After:
+                // a ----1---- b
+                // |  e -3- f  |
+                // |  |     |  |
+                // |  h -2- g  |
+                // d --------- c
+                // rel_w = 1:outer, 2:inner, 3:inner
+                // rel_r-3: 2:outer, 3:outer
+                let graph = new iD.coreGraph([
+                    new iD.osmNode({id: 'a', loc: [0,0]}),
+                    new iD.osmNode({id: 'b', loc: [3,0]}),
+                    new iD.osmNode({id: 'c', loc: [3,3]}),
+                    new iD.osmNode({id: 'd', loc: [0,3]}),
+                    new iD.osmWay({id: '1', nodes: ['a','b','c','d','a']}),
+                    new iD.osmNode({id: 'e', loc: [1,1]}),
+                    new iD.osmNode({id: 'f', loc: [2,1]}),
+                    new iD.osmNode({id: 'g', loc: [2,2]}),
+                    new iD.osmNode({id: 'h', loc: [1,2]}),
+                    new iD.osmWay({id: '2', tags: {area: 'yes'}, nodes: ['e','f','g','h','e']}),
+                    new iD.osmRelation({id: 'w', members: [
+                        {id: '1', role: 'outer', type: 'way'},
+                        {id: '2', role: 'inner', type: 'way'},
+                    ], tags: {
+                        type: 'multipolygon',
+                    }}),
+                ]);
+
+                graph = iD.actionSplit('e', ['3'])(graph);
+
+                expect(graph.parentRelations(graph.entity('w'))).length(0);
+                expect(graph.parentRelations(graph.entity('r-3'))).length(0);
+
+                expect(graph.parentRelations(graph.entity('2'))).length(2);
+                expect(graph.parentRelations(graph.entity('3'))).length(2);
+            });
+
             it('splits only the line of a node shared by a line and an area', function () {
                 var graph = new iD.coreGraph([
                     new iD.osmNode({id: 'a', loc: [0,1]}),
